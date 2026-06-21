@@ -100,39 +100,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const apiKey = process.env.ANTHROPIC_API_KEY;
+    const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
-        { error: "Server is missing ANTHROPIC_API_KEY. Add it in the Vercel project's Environment Variables." },
+        { error: "Server is missing OPENROUTER_API_KEY. Add it in the Vercel project's Environment Variables." },
         { status: 500 }
       );
     }
 
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        "Authorization": `Bearer ${apiKey}`,
+        "HTTP-Referer": "https://agent-script-generator.vercel.app",
+        "X-Title": "BSocial Brief Converter",
       },
       body: JSON.stringify({
-        model: "claude-opus-4-8",
+        model: "anthropic/claude-opus-4-5",
         max_tokens: 4096,
-        system: SYSTEM_PROMPT,
-        messages: [{ role: "user", content: `CLIENT BRIEF:\n\n${brief.trim()}` }],
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: `CLIENT BRIEF:\n\n${brief.trim()}` },
+        ],
       }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
       return NextResponse.json(
-        { error: `Claude API error: ${errText}` },
+        { error: `AI API error: ${errText}` },
         { status: 502 }
       );
     }
 
     const data = await response.json();
-    const rawText: string = data.content?.map((b: { type: string; text?: string }) => b.text || "").join("") ?? "";
+    const rawText: string = data.choices?.[0]?.message?.content ?? "";
 
     // Strip any accidental markdown fences
     const cleaned = rawText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```\s*$/, "").trim();
